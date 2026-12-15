@@ -12,7 +12,7 @@ Run:
 """
 
 import os
-import json
+from terrain import terrain
 import sqlite3
 
 from flask import (
@@ -57,6 +57,8 @@ METEO_METRICS = [
 ]
 
 app = Flask(__name__, static_folder=None)
+app.config['MAX_CONTENT_LENGTH'] = 65 * 1024**2
+app.register_blueprint(terrain)
 CORS(app)  # enable CORS for all routes
 
 
@@ -133,13 +135,8 @@ def get_geojson(layer_name):
     if not os.path.isfile(file_path):
         return error_response("GeoJSON file not found on disk: %s" % filename, 404)
 
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (IOError, json.JSONDecodeError) as exc:
-        return error_response("Failed to read GeoJSON file: %s" % exc, 500)
-
-    return jsonify(data)
+    return send_from_directory(VECTORS_DIR, filename, mimetype="application/geo+json",
+                               conditional=True, max_age=3600)
 
 
 # --------------------------------------------------------------------------- #

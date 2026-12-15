@@ -155,6 +155,7 @@ async function loadLayer(name) {
                 }
             });
         }
+        if (State.layers[name]) return State.layers[name];
         State.layers[name] = layer;
         return layer;
     } catch (e) {
@@ -195,7 +196,9 @@ function makePointLayer(geojson, type) {
 }
 
 async function ensureLayer(name) {
+    const owner = State.module;
     const l = await loadLayer(name);
+    if (!l || owner !== State.module) return null;
     if (l && !State.map.hasLayer(l)) l.addTo(State.map);
     State.layerVisible[name] = true;
     return l;
@@ -203,6 +206,7 @@ async function ensureLayer(name) {
 function hideLayer(name) {
     const l = State.layers[name];
     if (l && State.map.hasLayer(l)) State.map.removeLayer(l);
+    if (l && l._mkArr) l._mkArr.forEach(m => l.addLayer(m));
     State.layerVisible[name] = false;
 }
 function clearAllOverlays() {
@@ -326,6 +330,7 @@ const MODULE_TITLES = {
 };
 
 function switchModule(mod) {
+    State.clearSpatial();
     State.module = mod;
     // 顶部导航
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.module === mod));
@@ -340,6 +345,7 @@ function switchModule(mod) {
 
     // 触发模块逻辑
     setTimeout(() => {
+        if (State.module !== mod) return;
         State.map.invalidateSize();
         resizeAllCharts();
         runModule(mod);
@@ -483,7 +489,14 @@ async function doGridSearch() {
         if (!State.cachedStations) {
             State.cachedStations = await fetchJSON(`${API}/stations`);
         }
-        const stations = State.cachedStations.stations || [];
+        const forest = $('#gSearch8').value;
+        const term = $('#gName').value.trim().toLowerCase();
+        const stations = State.cachedStations.stations.filter(s =>
+            (!forest || forest === s.forest_type) && (s.id + s.name).toLowerCase().includes(term));
+        if (State.module !== 'grid') return;
+        const layer = await ensureLayer('stations');
+        const ids = new Set(stations.map(s=>s.id));
+        if (layer) layer._mkArr.forEach(m => ids.has(m._feat.properties.id) ? layer.addLayer(m) : layer.removeLayer(m));
         const results = stations.map((s, i) => ({
             id: s.id, name: s.name, meta: `${fmt(s.longitude,3)}, ${fmt(s.latitude,3)} · ${s.elevation || '--'}m`, data: s
         }));
@@ -748,7 +761,12 @@ function runPlantSim() {
     if (!chart) return;
     // 模拟: 基于当前分布点数, 气候因子影响适宜区
     const years = time === 'current' ? [2020] : (time === '2050' ? [2020, 2030, 2040, 2050] : [2020, 2030, 2040, 2050, 2060, 2070]);
-    const baseCount = (State.cachedPlants && State.cachedPlants.plants || []).filter(p => p.name === type).length || 10;
+    const baseCount = (State.cachedPlants && State.cachedPlants.plants || []).filter(p => p.name === type).length;
+    if (!baseCount) {
+        chart.clear();
+        $('#plantSimDesc').textContent = '该物种暂无调查点';
+        return;
+    }
     const factor = time === 'current' ? 1 : (time === '2050' ? (1 - temp * 0.08) : (1 - temp * 0.15));
     const series = years.map((y, i) => {
         const decay = time === 'current' ? baseCount : baseCount * Math.max(0.2, factor - i * 0.05 * precip);
@@ -797,11 +815,15 @@ async function doHumanSearch() {
         const name = $('#hSearch3').value.trim();
         if (cat) feats = feats.filter(f => f.properties.type === cat);
         if (name) feats = feats.filter(f => (f.properties.name || '').includes(name));
+        const markers = State.layers.human_activities;
+        const matches = new Set(feats);
+        if (markers && State.module === 'human') markers._mkArr.forEach((m,i) =>
+            matches.has(State.cachedHuman[i]) ? markers.addLayer(m) : markers.removeLayer(m));
         $('#humanResultCount').textContent = `共 ${feats.length} 条`;
         if (!feats.length) { list.innerHTML = `<div class="muted center" style="padding:14px;">无匹配结果</div>`; return; }
-        list.innerHTML = feats.slice(0, 200).map((f, i) => {
+        list.innerHTML = feats.map((f, i) => {
             const p = f.properties; const c = f.geometry.coordinates;
-            return `<div class="result-item" data-idx="${i}"><span class="rid">${i + 1}</span><div class="rinfo"><div class="rname">${esc(p.name)}</div><div class="rmeta">${esc(p.type)} · ${esc(p.zone)} · ${fmt(c[0],3)},${fmt(c[1],3)}</div></div><button class="rbtn" data-idx="${i}">趋势分析</button></div>`;
+            return `<div class="result-item" data-idx="${i}"><span class="rid">${i + 1}</span><div class="rinfo"><div class="rname">${esc(p.name)}</div><div class="rmeta">${esc(p.type)} · ${esc(p.zone)} · ${fmt(c[0],3)},${fmt(c[1],3)}</div></div><button class="rbtn" data-idx="${i}">全区趋势</button></div>`;
         }).join('');
         $$('#humanResultList .result-item').forEach(el => {
             el.addEventListener('click', e => {
@@ -864,11 +886,10 @@ function renderHumanZone(zones, series, years) {
 /* =====================================================================
    MODULE 6 - 遥感监控
    ===================================================================== */
-const RS_INDICATOR_NAMES = { NDVI: 'NDVI 植被指数', FVC: '植被覆盖度', NPP: '净初级生产力', BIOMASS: '草地生物量', FOREST: '森林蓄积量' };
+const RS_INDICATOR_NAMES = { NDVI: 'NDVI 植被指数', FVC: '植被覆盖度', NPP: '净初级生产力', BIOMASS: '草地生物量', STOCK: '森林蓄积量', EVI: '增强型植被指数' };
 
 async function modRemote() {
     setLegend([
-        { sym: '<div style="width:40px;height:8px;border-radius:2px;background:linear-gradient(90deg,#8b4513,#c9a227,#d4d44a,#4caf50,#1b5e20)"></div>', label: 'NDVI -0.2 ~ 1.0' },
         { sym: '<svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#ef476f" stroke-width="2.5"/></svg>', label: '国家公园边界' }
     ]);
     clearAllOverlays();
@@ -900,49 +921,8 @@ async function loadNDVI() {
 }
 
 function renderNDVIThematic(year) {
-    // 在地图上叠加 NDVI 专题(用边界内栅格近似 - 用色块圆点模拟)
-    const d = State.ndviData;
-    if (!d) return;
-    const records = d.records || [];
-    const rec = records.find(r => r.year === year) || records[0];
-    if (!rec) return;
-    // 移除旧专题
-    if (State.layers._ndviTheme) { State.map.removeLayer(State.layers._ndviTheme); }
-    const group = L.layerGroup();
-    // 在边界范围内生成网格色块
-    const bounds = [[37.0, 94.5], [39.6, 103.0]];
-    const step = 0.18;
-    for (let lat = bounds[0][0]; lat <= bounds[1][0]; lat += step) {
-        for (let lng = bounds[0][1]; lng <= bounds[1][1]; lng += step) {
-            // 基于 NDVI 均值 + 噪声生成值
-            const base = rec.ndvi_mean || 0.6;
-            const noise = (Math.sin(lat * 7 + lng * 5 + year) * 0.5 + Math.cos(lng * 3) * 0.3) * 0.22;
-            const val = Math.max(-0.2, Math.min(1.0, base + noise));
-            const color = ndviColor(val);
-            L.circle([lat, lng], { radius: 9000, color: color, fillColor: color, fillOpacity: 0.55, weight: 0, opacity: 0 }).addTo(group);
-        }
-    }
-    group.addTo(State.map);
-    State.layers._ndviTheme = group;
-}
-
-function ndviColor(v) {
-    // -0.2 ~ 1.0 色阶
-    const stops = [
-        [-0.2, [139, 69, 19]], [0.1, [201, 162, 39]], [0.3, [212, 212, 74]],
-        [0.5, [76, 175, 80]], [0.8, [27, 94, 32]], [1.0, [10, 60, 20]]
-    ];
-    for (let i = 0; i < stops.length - 1; i++) {
-        if (v <= stops[i + 1][0]) {
-            const t = (v - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
-            const c0 = stops[i][1], c1 = stops[i + 1][1];
-            const r = Math.round(c0[0] + (c1[0] - c0[0]) * t);
-            const g = Math.round(c0[1] + (c1[1] - c0[1]) * t);
-            const b = Math.round(c0[2] + (c1[2] - c0[2]) * t);
-            return `rgb(${r},${g},${b})`;
-        }
-    }
-    return 'rgb(10,60,20)';
+    const rec = State.ndviData?.records.find(r=>r.year===year);
+    $('#tlLabel').textContent = rec ? 'NDVI 均值 '+fmt(rec.ndvi_mean,3) : '暂无统计';
 }
 
 function renderRemoteChart(ind) {
@@ -967,6 +947,7 @@ function renderRemoteChart(ind) {
     } else {
         // 其他指标: 调用 remote-sensing 接口
         fetchJSON(`${API}/remote-sensing?indicator=${encodeURIComponent(ind)}`).then(d => {
+            if (State.currentRSIndicator !== ind) return;
             const inds = d.indicators || [];
             const byYear = {};
             inds.forEach(r => { byYear[r.year] = r.value; });
@@ -981,6 +962,7 @@ function renderRemoteChart(ind) {
                 }]
             }), true);
         }).catch(() => {
+            if (State.currentRSIndicator !== ind) return;
             chart.setOption({ backgroundColor: 'transparent', title: { text: '暂无该指标数据', left: 'center', top: 'center', textStyle: { color: CHART_AXIS, fontSize: 13 } } }, true);
         });
     }
@@ -1156,7 +1138,7 @@ function bindEvents() {
     // 顶部导航
     $('#appNav').addEventListener('click', e => {
         const btn = e.target.closest('.nav-item');
-        if (!btn) return;
+        if (!btn || !btn.dataset.module) return;
         const mod = btn.dataset.module;
         // 动植物拆分: 默认进入 wildlife
         if (mod === 'wildlife') switchModule('wildlife');
@@ -1197,7 +1179,7 @@ function bindEvents() {
     // 网格监控
     $('#gridSearchBtn').addEventListener('click', doGridSearch);
     $('#gridResetBtn').addEventListener('click', () => {
-        $$('#grid .form-control, #gSearch1,#gSearch2,#gSearch3,#gSearch4,#gSearch5,#gSearch6,#gSearch7,#gSearch8').forEach(s => s.value = '');
+        $$('#gSearch8,#gName').forEach(s => s.value = '');
         doGridSearch();
     });
 
@@ -1240,13 +1222,8 @@ function bindEvents() {
         const b = e.target.closest('.ind-ts');
         if (!b) return;
         renderRemoteChart(b.dataset.ind);
-        $('#tlLabel').textContent = (RS_INDICATOR_NAMES[b.dataset.ind] || b.dataset.ind) + ' 年际变化';
-    });
-    $('#remoteSubtabs').addEventListener('click', e => {
-        const t = e.target.closest('.subtab');
-        if (!t) return;
-        $$('#remoteSubtabs .subtab').forEach(x => x.classList.remove('active'));
-        t.classList.add('active');
+        stopTimeline();
+        $('#timelineBar').classList.toggle('show',b.dataset.ind==='NDVI');
     });
     $('#tlPlay').addEventListener('click', () => {
         if (State.timelineTimer) stopTimeline();
@@ -1287,6 +1264,7 @@ function toggleLayerPanel() {
 
 let measureActive = false, measureLayer = null, measurePoints = [];
 function toggleMeasure(btn) {
+    State.clearSpatial();
     measureActive = !measureActive;
     btn.classList.toggle('active', measureActive);
     State.map.getContainer().style.cursor = measureActive ? 'crosshair' : '';
@@ -1365,6 +1343,8 @@ switchModule = function (mod) {
 /* ============================ 启动 ============================ */
 function init() {
     initMap();
+    setupTerrain(State.map);
+    setupSpatial(State, resizeAllCharts, finishMeasure);
     bindEvents();
     ensureFloraFaunaSwitch();
     switchModule('home');

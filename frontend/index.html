@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>祁连山国家公园全过程监控系统</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/terrain.css">
 </head>
 <body>
 <div id="app">
@@ -50,6 +51,10 @@
                 <svg viewBox="0 0 24 24"><path d="M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4zM4 9v3c0 2.21 3.58 4 8 4s8-1.79 8-4V9c0 2.21-3.58 4-8 4s-8-1.79-8-4zm0 5v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c0 2.21-3.58 4-8 4s-8-1.79-8-4z"/></svg>
                 <span>数据库</span>
             </button>
+            <button id="tOpen" class="nav-item" style="color:#49e3c6">
+                <svg viewBox="0 0 24 24"><path d="M1 20 9 4l5 9 3-6 6 13H1zm5-3h7l-4-7z"/></svg>
+                <span>地形分析</span>
+            </button>
         </nav>
     </header>
 
@@ -86,18 +91,8 @@
                 <div class="panel-card" style="margin:10px;">
                     <div class="card-head"><span class="title">高级检索</span></div>
                     <div class="card-body">
-                        <div class="form-row"><label>县 / 乡</label><select class="form-control" id="gSearch1"><option value="">全部</option><option>肃南县</option><option>天祝县</option><option>祁连县</option><option>门源县</option></select></div>
-                        <div class="form-row"><label>市 / 州</label><select class="form-control" id="gSearch2"><option value="">全部</option><option>张掖市</option><option>武威市</option><option>海北州</option><option>海西州</option></select></div>
-                        <div class="form-row"><label>县 / 区</label><select class="form-control" id="gSearch3"><option value="">全部</option><option>肃南</option><option>天祝</option><option>祁连</option></select></div>
-                        <div class="form-row"><label>管护站</label><select class="form-control" id="gSearch4"><option value="">全部</option><option>大野口站</option><option>寺大隆站</option><option>西水站</option></select></div>
-                        <div class="form-row form-grid-2">
-                            <div><label>一级流域</label><select class="form-control" id="gSearch5"><option value="">全部</option><option>黑河流域</option><option>石羊河流域</option><option>疏勒河流域</option></select></div>
-                            <div><label>二级流域</label><select class="form-control" id="gSearch6"><option value="">全部</option><option>大通河</option><option>黑河干流</option></select></div>
-                        </div>
-                        <div class="form-row form-grid-2">
-                            <div><label>生态环境</label><select class="form-control" id="gSearch7"><option value="">全部</option><option>森林</option><option>草地</option><option>湿地</option><option>冰川</option></select></div>
-                            <div><label>地类名称</label><select class="form-control" id="gSearch8"><option value="">全部</option><option>天然林</option><option>灌木林</option><option>高寒草甸</option></select></div>
-                        </div>
+                        <div class="form-row"><label>林地类型</label><select class="form-control" id="gSearch8"><option value="">全部</option><option>天然林</option><option>人工林</option></select></div>
+                        <div class="form-row"><label>站名或编号</label><input class="form-control" id="gName" placeholder="输入关键词"></div>
                         <div class="btn-row mt8">
                             <button class="btn" id="gridSearchBtn">查询</button>
                             <button class="btn ghost" id="gridResetBtn">重置</button>
@@ -157,11 +152,11 @@
                     <div class="card-head"><span class="title">濒危植物动态监控</span></div>
                     <div class="card-body">
                         <div class="desc-block">
-                            针对祁连山地区<span class="em">珍稀濒危植物</span>开展分布现状调查与动态监测，结合物种分布模型(SDM)模拟气候变化情景下物种适宜分布区的演变趋势，为濒危植物保护策略制定提供决策支持。
+                            针对祁连山地区<span class="em">珍稀濒危植物</span>开展分布现状调查与动态监测，使用简化规则演示气候情景变化，不代表真实适生区预测。
                         </div>
                         <div class="section-title">植物分类<span class="sub">勾选显示分布点</span></div>
                         <div class="check-list" id="plantCheckList"></div>
-                        <div class="section-title">物种分布模拟<span class="sub">气候情景预测</span></div>
+                        <div class="section-title">物种分布模拟<span class="sub">规则演示 · 非预测</span></div>
                         <div class="form-row"><label>植物类型</label><select class="form-control" id="plantSimType"><option>山莨菪</option><option>桃儿七</option><option>穴丝荠</option><option>祁连獐牙菜</option><option>唐古特大黄</option></select></div>
                         <div class="form-row form-grid-2">
                             <div><label>温度因子</label><input class="form-control" id="plantSimTemp" value="2.5" type="number" step="0.1"></div>
@@ -182,8 +177,7 @@
                 <div class="panel-card" style="margin:10px;">
                     <div class="card-head"><span class="title">人类活动查询</span></div>
                     <div class="card-body">
-                        <div class="form-row"><label>所属区县</label><select class="form-control" id="hSearch1"><option value="">全部</option><option>肃南县</option><option>天祝县</option><option>祁连县</option><option>门源县</option></select></div>
-                        <div class="form-row"><label>所属类别</label><select class="form-control" id="hSearch2"><option value="">全部</option><option>城镇用地</option><option>农村居民地</option><option>水库坑塘</option><option>工矿用地</option><option>其他建设用地</option></select></div>
+                        <div class="form-row"><label>所属类别</label><select class="form-control" id="hSearch2"><option value="">全部</option><option>城镇用地</option><option>农村居民地</option><option>水库坑塘</option><option>工矿用地</option><option>其他建设用地</option><option>旅游设施</option><option>其他</option></select></div>
                         <div class="form-row"><label>名称</label><input class="form-control" id="hSearch3" placeholder="输入名称关键词"></div>
                         <button class="btn full" id="humanSearchBtn">查询</button>
                     </div>
@@ -196,29 +190,22 @@
 
             <!-- MODULE 6 - Remote sensing -->
             <div class="module-panel" data-panel="remote">
-                <div class="subtabs" id="remoteSubtabs" style="margin:10px 10px 0;">
-                    <button class="subtab active" data-sub="sensitive">敏感点遥感监测</button>
-                    <button class="subtab" data-sub="eco-factor">生态要素遥感监测</button>
-                    <button class="subtab" data-sub="algorithm">遥感自动检测算法</button>
-                </div>
+                <button class="btn" style="margin:10px" id="compareOpen">双期 NDVI · 卷帘与变化分析</button>
                 <div class="panel-card" style="margin:10px;flex:1;">
                     <div class="card-head"><span class="title">遥感指标</span></div>
                     <div class="card-body" style="padding:0;">
                         <div class="ind-list" id="remoteIndList">
                             <div class="ind-li"><span class="ind-dot"></span><span class="ind-lname">NDVI 植被指数</span><button class="ind-ts" data-ind="NDVI">时间序列</button></div>
+                            <div class="ind-li"><span class="ind-dot" style="background:#68d8c9"></span><span class="ind-lname">EVI 增强型植被指数</span><button class="ind-ts" data-ind="EVI">时间序列</button></div>
                             <div class="ind-li"><span class="ind-dot" style="background:#4caf50"></span><span class="ind-lname">植被覆盖度</span><button class="ind-ts" data-ind="FVC">时间序列</button></div>
                             <div class="ind-li"><span class="ind-dot" style="background:#ffd166"></span><span class="ind-lname">NPP 净初级生产力</span><button class="ind-ts" data-ind="NPP">时间序列</button></div>
                             <div class="ind-li"><span class="ind-dot" style="background:#ff9f43"></span><span class="ind-lname">草地生物量</span><button class="ind-ts" data-ind="BIOMASS">时间序列</button></div>
-                            <div class="ind-li"><span class="ind-dot" style="background:#06d6a0"></span><span class="ind-lname">森林蓄积量</span><button class="ind-ts" data-ind="FOREST">时间序列</button></div>
+                            <div class="ind-li"><span class="ind-dot" style="background:#06d6a0"></span><span class="ind-lname">森林蓄积量</span><button class="ind-ts" data-ind="STOCK">时间序列</button></div>
                         </div>
                     </div>
                 </div>
                 <div class="panel-card" style="margin:0 10px 10px;">
-                    <div class="card-head"><span class="title">NDVI 图例</span></div>
-                    <div class="card-body">
-                        <div class="ndvi-legend"></div>
-                        <div class="ndvi-legend-labels"><span>-0.2</span><span>0.2</span><span>0.5</span><span>0.8</span><span>1.0</span></div>
-                    </div>
+                    <div class="card-body">年度统计来自数据库，未提供逐像元影像。NDVI 使用 ndvi_time_series 表，其他指标来自遥感指标表。</div>
                 </div>
             </div>
 
@@ -402,7 +389,7 @@
                 <div class="sidebar-body">
                     <div class="section-title">物种多样性统计<span class="sub">分类群统计</span></div>
                     <div class="panel-card"><div class="card-body" id="wildlifeSummary"></div></div>
-                    <div class="section-title">视频监测信息<span class="sub">实时影像</span></div>
+                    <div class="section-title">视频监测信息<span class="sub">历史记录 · 影像占位</span></div>
                     <div class="media-card" id="wildlifeVideoCard">
                         <div class="mc-thumb"><svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg><span class="tag">VIDEO</span></div>
                         <div class="mc-meta">
@@ -428,7 +415,7 @@
                 <div class="sidebar-body">
                     <div class="section-title">濒危植物统计<span class="sub">保护等级分类</span></div>
                     <div class="panel-card"><div class="card-body" id="plantSummary"></div></div>
-                    <div class="section-title">物种分布模拟结果<span class="sub">气候情景预测</span></div>
+                    <div class="section-title">物种分布模拟结果<span class="sub">规则演示 · 非预测</span></div>
                     <div class="panel-card">
                         <div class="card-body">
                             <div class="chart-box tall" id="plantSimChart"></div>
@@ -499,8 +486,70 @@
     </footer>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/echarts/echarts.min.js"></script>
+<dialog id="terrain">
+  <header><strong>地形分析工作台</strong><span>DEM · 地形指数与低成本走廊</span><button id="tClose" aria-label="关闭">×</button></header>
+  <div class="t-layout">
+    <section>
+      <h3>01　高程数据</h3>
+      <label class="t-upload">选择单波段 GeoTIFF<input type="file" id="tFile" accept=".tif,.tiff"></label>
+      <button id="tDemo">试用合成山地示例</button>
+      <p>高程单位为米，需有坐标系。提交至当前服务器处理，最大 64 MB、1600 万像元。分析网格长边最多 512 格。</p>
+      <h3>02　测绘指标</h3>
+      <select id="tKind" aria-label="测绘指标">
+        <option value="corridor">地形走廊 · 最小成本路径</option>
+        <option value="elevation">高程 DEM · m</option>
+        <option value="slope">坡度 Slope · °</option>
+        <option value="aspect">坡向 Aspect · °</option>
+        <option value="relief">地形起伏度 · m</option>
+        <option value="tpi">地形位置指数 TPI · m</option>
+        <option value="tri">地形崎岖度 TRI · m</option>
+        <option value="shade">山体阴影 Hillshade</option>
+      </select>
+      <p id="tHelp"></p>
+      <div id="tParams">
+        <label>坡度权重 <output id="tW">5</output><input id="tWeight" type="range" min="0" max="50" value="5"></label>
+        <label>成本容差 <output id="tP">10%</output><input id="tTolerance" type="range" min="0" max="50" value="10"></label>
+        <button id="tReset">重新选点</button>
+      </div>
+      <button id="tRun" disabled>提取走廊</button>
+    </section>
+    <main>
+      <b id="tSource">尚未选择数据</b>
+      <div class="t-stage"><div id="tFrame"><canvas id="tView" width="420" height="300"></canvas></div></div>
+      <div id="tLegend"></div>
+      <div id="tStatus" role="status">先选择 DEM，也可以试用合成示例。</div>
+      <footer>
+        <a id="tTif" hidden>GeoTIFF</a><a id="tPng" hidden>预览 PNG</a>
+        <a id="tGeo" hidden>走廊与路径 GeoJSON</a>
+        <button id="tMap" hidden>叠加到地图</button><button id="tRemove" hidden>移除叠加</button>
+      </footer>
+    </main>
+  </div>
+</dialog>
+
+<dialog id="ndviCompare">
+    <button style="float:right" class="btn" id="closeCompare">关闭</button>
+    <h2>双期 NDVI 变化分析</h2>
+    <p>导入两期单波段 GeoTIFF，数值范围 −1 至 1，合计不超过 64 MiB。按第一期分析网格对齐，仅统计共同有效区。文件发送至当前服务器。</p>
+    <form>
+      <label>前期<input required type="file" name="before" accept=".tif,.tiff"></label>
+      <label>后期<input required type="file" name="after" accept=".tif,.tiff"></label>
+      <label>变化阈值<input required type="number" name="threshold" value="0.05" step="any" min="0" max="2"></label>
+      <button class="btn">开始分析</button>
+    </form>
+    <output role="status"></output>
+    <section hidden>
+      <div class="swipe"><img alt="后期"><img alt="前期"></div>
+      <label>左侧前期 · 右侧后期<input type="range" value="50" aria-label="卷帘位置"></label>
+      <button id="diffView" class="btn">查看变化分区</button>
+      <a download="NDVI_difference.tif">下载差值 GeoTIFF</a>
+    </section>
+</dialog>
+<script src="js/compare.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/spatial.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

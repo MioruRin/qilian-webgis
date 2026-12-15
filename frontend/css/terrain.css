@@ -1,0 +1,54 @@
+#terrain { margin:auto;width:min(1050px,96vw);max-height:94vh;background:#101f2b;color:#e3f0f6;border:1px solid #375369;border-radius:14px;box-shadow:0 25px 120px #0009;font-size:14px; }
+#terrain::backdrop {background:#030d16be;backdrop-filter:blur(4px)}
+#terrain header,#terrain footer {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#terrain header {padding:14px 20px;border-bottom:1px solid #304353}
+#terrain strong {font-size:19px}
+#terrain header span,#terrain p {color:#9db7c9;font-size:12px;line-height:1.75}
+#terrain button,#terrain a,#terrain select,.t-upload {color:inherit;font:inherit;border:1px solid #385265;background:#1e3546;cursor:pointer;padding:8px 12px;border-radius:7px;text-align:center;text-decoration:none}
+#terrain button:hover,#terrain a:hover,.t-upload:hover {border-color:#49dfcc}
+#terrain #tClose {margin-left:auto;font-size:22px;padding:0 9px}
+.t-layout {display:grid;grid-template-columns:270px minmax(0,1fr)}
+#terrain section,#terrain main,#tParams {display:flex;flex-direction:column;gap:12px}
+#terrain section,#terrain main {padding:20px}
+#terrain section {background:#162939}
+#terrain h3 {font-size:13px;color:#69e1cf}
+#tFile,#terrain [hidden] {display:none}
+#terrain output {float:right;color:#78e7d9}
+#terrain input[type=range] {width:100%;accent-color:#45d7c1;display:block;margin-top:5px}
+#terrain #tRun,#terrain #tMap {background:#43dfc6;color:#08202c;font-weight:bold}
+#terrain button:disabled {opacity:.45;cursor:default}
+.t-stage {display:grid;place-items:center;flex:1;min-height:215px;background-color:#08151f;background-image:radial-gradient(#273b4a 1px, transparent 1px);background-size:14px 14px;border-radius:9px;padding:14px}
+#tFrame {width:100%;text-align:center}
+#tView {width:100%;height:auto;vertical-align:middle;image-rendering:pixelated;cursor:crosshair}
+#tLegend,#tStatus {line-height:1.65;font-variant-numeric:tabular-nums}
+#tLegend {font-size:13px;color:#bcd4e4}
+#tLegend i {display:inline-block;width:90px;height:9px;margin:0 8px;background:linear-gradient(90deg,#12394c,#1a7877,#8eb06e,#c69f69,#fcf5de)}
+#tStatus {color:#86e3d4}
+#tSource {overflow-wrap:anywhere}
+@media(max-width:760px){.t-layout{display:block}#terrain header span{display:none}}
+.app-nav {overflow-x:auto}
+.app-title {flex-shrink:0}
+@media(max-width:1060px){.app-title>div:last-child {display:none}}
+.app-main.hideLeft {--left-w:0px}
+.app-main.hideRight {--right-w:0px}
+.hideLeft #leftSidebar,.hideRight #rightSidebar {visibility:hidden}
+#spatial {position:absolute;right:10px;top:12px;z-index:850;background:#142838f7;border:1px solid #365164;border-radius:9px;max-width:calc(100% - 70px);font-size:13px;color:#cbe5ee}
+#spatial summary {padding:8px 12px;cursor:pointer;color:#66e6cf}
+#spatial[open] {width:300px;padding:0 10px 10px}
+#spatial div,#spatial form {display:flex;gap:5px;margin:6px 0}
+#spatial input,#spatial button {flex:auto;min-width:0;color:inherit;border:1px solid #385265;background:#1e3546;border-radius:5px;padding:7px 4px;font-size:12px}
+#spatial button:hover {color:#43dfc6;cursor:pointer}
+#spatial output,#spatial a {line-height:1.8;color:#80e1d2}
+#spatial a:not([hidden]) {display:block;text-decoration:underline}
+#map.leaflet-container {background:#172a39}
+@media(max-width:1050px){.app-main{--left-w:235px;--right-w:240px}.map-overlay-title{display:none}}
+#ndviCompare {margin:auto;background:#122635;color:#e6f2f6;width:min(94vw,900px);padding:24px;border:1px solid #375369;border-radius:14px}
+#ndviCompare::backdrop {background:#05101ad9}
+#ndviCompare p,#ndviCompare output {display:block;color:#a7d7d9;margin:12px 0;line-height:1.7}
+#ndviCompare form {display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#ndviCompare input {display:block;color:inherit;background:#203c50;padding:7px;width:215px;margin-top:6px}
+#ndviCompare input[type=range] {width:100%;accent-color:#43dfc6}
+#ndviCompare a {color:#43dfc6;margin-left:14px}
+.swipe {display:grid;background:#081926;margin-bottom:10px}
+.swipe img {grid-area:1/1;max-width:100%;max-height:46vh;justify-self:center;image-rendering:pixelated}
+#map.select-area .leaflet-pane * {pointer-events:none!important}
