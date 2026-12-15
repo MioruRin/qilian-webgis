@@ -132,3 +132,12 @@ A: 修改 `backend/app.py` 最后一行的 `port=5000` 为其他端口。
 前端内置 Leaflet 1.9.4 与 ECharts 5.4.3，许可证见 frontend/vendor。首次安装 Python 依赖需要联网。
 
 ![地形分析示例](docs/terrain-demo.png)
+
+## 全景地图与光谱探针
+
+首页左栏「波段与指数」可直接载入模拟示例，或上传最多 16 波段、1600 万像元、64 MiB 的带坐标 GeoTIFF。文件提交至当前 Flask 服务。默认顺序为蓝、绿、红、近红外、短波红外 1 和 2，务必按实际文件修改对应关系。应用文件自带 scale 和 offset，建议使用 0–1 反射率。按最近邻投影为 Web Mercator，分析长边最多 512 格。探针读取分析网格，不等同于原始分辨率取样。单波段按最小最大值拉伸，指数颜色截取 −1 至 1，探针仍显示计算值。开关独立，最后开启的栅格置顶，可调透明度。点击右下角标签清除所有栅格，Esc 退出探针。
+
+内置本地高程和晕渲来自 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) Terrarium 第 7 级，约 1 km 采样，详见 [数据署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。仅供区域概览。光谱与双期变化示例以高程构造，非实测，不能用于科研结论。
+
+![全景地图](docs/atlas.png)
+![光谱探针](docs/probe.png)

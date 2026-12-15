@@ -199,6 +199,12 @@ def run():
         return {'error':'计算繁忙，请稍后重试'},429
     try:
         if request.form.get('kind') == 'compare':
+            if 'demo' in request.form:
+                from pathlib import Path
+                a,tr,crs=load_dem(io.BytesIO((Path(__file__).parent.parent/'frontend/data/qilian.tif').read_bytes()))
+                y,x=np.indices(a.shape)
+                v=.12+.65*np.exp(-((a-3200)/700)**2)
+                return change(v,v+.12*np.sin(x/55)*np.cos(y/40),tr,crs,float(request.form['threshold']),True)
             if not all(k in request.files for k in ('before','after')):
                 raise ValueError('请选择两期影像')
             return compare(request.files['before'],request.files['after'],float(request.form['threshold']))
@@ -224,13 +230,19 @@ def compare(first, second, threshold):
         raise ValueError('变化阈值应在 0 到 2 之间')
     a,tr,crs = load_dem(first)
     b,_,_ = load_dem(second, (a.shape,tr,crs))
+    return change(a,b,tr,crs,threshold,False)
+
+
+def change(a,b,tr,crs,threshold,demo):
+    if not 0<=threshold<=2:
+        raise ValueError('阈值应在 0 到 2 之间')
     valid = np.isfinite(a) & np.isfinite(b)
     if not valid.any():
         raise ValueError('两期影像没有共同有效区域')
     if np.any(np.abs(a[valid])>1) or np.any(np.abs(b[valid])>1):
         raise ValueError('请提供已缩放至 [-1,1] 的 NDVI，并正确设置 NoData')
     diff = np.where(valid,b-a,np.nan)
-    d = analyze(diff,tr,crs,{'kind':'delta_ndvi','threshold':threshold})
+    d = analyze(diff,tr,crs,{'kind':'delta_ndvi','threshold':threshold,**({'demo':'1'} if demo else {})})
     def preview(data,colors,breaks):
         rgba = np.zeros((*a.shape,4),dtype='uint8')
         for i,c in enumerate(zip(*colors)):
@@ -245,3 +257,42 @@ def compare(first, second, threshold):
     d['png'] = preview(cls,[(210,97,59),(217,223,216),(16,139,105)],[-1,0,1])
     d['areas'] = [float(np.count_nonzero((cls==i)&valid)*tr.a**2/1e6) for i in (-1,0,1)]
     return d
+
+@terrain.post('/api/spectrum')
+def spectrum():
+    """Return co-registered float32 bands in Web Mercator for browser probing."""
+    from pathlib import Path
+    if not slots.acquire(blocking=False):
+        return {'error':'服务繁忙，请稍后再试'},429
+    try:
+        demo = 'demo' in request.form
+        raw = ((Path(__file__).parent.parent/'frontend/data/qilian.tif').read_bytes()
+               if demo else request.files['file'].read())
+        with MemoryFile(raw) as mem, mem.open(driver='GTiff') as src:
+            if not src.crs or src.driver!='GTiff' or src.width*src.height>16000000 or src.count>16:
+                raise ValueError('需带坐标系的 GeoTIFF，最多 16 波段、1600 万像元')
+            tr,w,h = calculate_default_transform(src.crs,3857,src.width,src.height,*src.bounds)
+            k = max(1,w/512,h/512)
+            w,h = round(w/k),round(h/k)
+            if min(w,h)<2:
+                raise ValueError('影像范围过窄')
+            tr = Affine(tr.a*k,0,tr.c,0,tr.e*k,tr.f)
+            bands=[]
+            for i in range(src.count):
+                a=src.read(i+1,masked=True,out_dtype='float32').filled(np.nan)
+                a*=src.scales[i]
+                a+=src.offsets[i]
+                b=np.empty((h,w),dtype='<f4')
+                reproject(a,b,src_transform=src.transform,src_crs=src.crs,dst_transform=tr,
+                          dst_crs=3857,src_nodata=np.nan,dst_nodata=np.nan)
+                bands.append(b)
+            if demo:
+                z=bands[0]
+                v=np.exp(-((z-3250)/800)**2)
+                bands=[.16-.1*v,.18-.06*v,.23-.18*v,.24+.31*v,.34-.21*v,.27-.19*v]
+            return dict(width=w,height=h,bounds=[tr.c,tr.f+h*tr.e,tr.c+w*tr.a,tr.f],
+                        bands=[encode(b.astype('<f4').tobytes()) for b in bands])
+    except (ValueError,RasterioError,OSError,KeyError):
+        return {'error':'请检查 GeoTIFF 坐标系、波段数（≤16）和尺寸（≤1600 万像元）'},400
+    finally:
+        slots.release()

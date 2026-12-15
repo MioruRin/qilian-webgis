@@ -3,7 +3,7 @@ function setupSpatial(state, resize, stopMeasure) {
     const box = document.createElement('details');
     box.id = 'spatial';
     box.innerHTML = `<summary>空间工具</summary>
-    <div><button id="foldLeft">左侧栏</button><button id="foldRight">右侧栏</button><button id="baseToggle">关闭影像</button></div>
+    <div><button id="foldLeft">左侧栏</button><button id="foldRight">右侧栏</button><button id="baseToggle">开启影像</button></div>
     <form><input placeholder="站名、编号或经度,纬度" aria-label="搜索定位"><button>定位</button></form>
     <div><button id="rect">框选统计</button><button id="poly">多边形测量</button>
     <button id="done">完成</button><button id="wipe">清除</button></div>
@@ -22,9 +22,11 @@ function setupSpatial(state, resize, stopMeasure) {
     find('#baseToggle').onclick = e=>{
         const visible = map.hasLayer(state.baseImagery);
         for (const layer of [state.baseImagery,state.baseLabel]) visible ? layer.remove() : layer.addTo(map);
+        state.updateAtlas();
         e.target.textContent = visible ? '开启影像':'关闭影像';
     };
     function clear() {
+        state.endProbe?.();
         version++; mode=''; points=[]; group.clearLayers(); say('');
         map.getContainer().classList.remove('select-area'); map.getContainer().style.cursor='';
         find('a').hidden=true;

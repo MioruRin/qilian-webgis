@@ -21,11 +21,14 @@
         get('section').hidden=true;
         get('output').textContent='';
     };
-    form.onsubmit=async e=>{
-        e.preventDefault();
+    get('#pairDemo').onclick=()=>run(null);
+    form.onsubmit=e=>run(e);
+    async function run(e){
+        e?.preventDefault();
         form.oninput();
         const token=epoch;
         const body=new FormData(form);
+        if(!e)body.append('demo','1');
         body.append('kind','compare');
         get('output').textContent='正在对齐两期影像…';
         try {
@@ -35,7 +38,7 @@
             if(token!==epoch) return;
             if(!res.ok) throw Error(d.error||'无法分析');
             data=d; diff=false; slider.value=50;
-            get('output').textContent='后期减前期 · 平均变化 '+d.mean.toFixed(4)+' · 分辨率 '+d.cell.toFixed(1)+' m · '+d.areas.map((a,i)=>['橙色下降','灰色稳定','绿色上升'][i]+' '+a.toFixed(4)+' km²').join(' / ');
+            get('output').textContent=(e?'':'模拟示例 · 非实测 · ')+'后期减前期 · 平均变化 '+d.mean.toFixed(4)+' · 分辨率 '+d.cell.toFixed(1)+' m · '+d.areas.map((a,i)=>['橙色下降','灰色稳定','绿色上升'][i]+' '+a.toFixed(4)+' km²').join(' / ');
             get('a').href='data:image/tiff;base64,'+d.tif;
             get('section').hidden=false;
             draw();

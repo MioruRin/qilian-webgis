@@ -113,6 +113,13 @@ function setupTerrain(map) {
     }
     el('Open').onclick = () => dialog.showModal();
     el('Close').onclick = () => dialog.close();
+    el('Local').onclick = async ()=>{
+        try {
+            const r=await fetch('/data/qilian.tif');
+            if(!r.ok) throw Error();
+            load(new File([await r.blob()],'祁连山区域高程.tif'));
+        } catch {status('高程载入失败');}
+    };
     el('Demo').onclick = () => load(null);
     el('File').onchange = e => {
         if (e.target.files.length) load(e.target.files[0]);

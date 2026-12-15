@@ -14,7 +14,7 @@ const ESRI_IMG = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Ima
 const ESRI_LABEL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 
 const COLORS = {
-    accent: '#00b4d8', accent2: '#0077b6', success: '#06d6a0',
+    accent: '#178773', accent2: '#22594e', success: '#06d6a0',
     warning: '#ffd166', danger: '#ef476f', pink: '#ff5d8f',
     purple: '#b388ff', orange: '#ff9f43', green: '#4caf50'
 };
@@ -87,17 +87,19 @@ function initMap() {
     State.map = L.map('map', {
         center: MAP_CENTER,
         zoom: MAP_ZOOM,
+        zoomSnap: .25,
         zoomControl: false,
         attributionControl: true,
         preferCanvas: true
     });
 
+    State.relief=L.imageOverlay('/data/relief.webp',[[31.952162,90],[43.068888,109.6875]],{pane:'tilePane',attribution:'<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles · Mapzen</a>'}).addTo(State.map);
     State.baseImagery = L.tileLayer(ESRI_IMG, {
         attribution: 'Esri World Imagery', maxZoom: 18
-    }).addTo(State.map);
+    });
     State.baseLabel = L.tileLayer(ESRI_LABEL, {
         maxZoom: 18, opacity: 0.8
-    }).addTo(State.map);
+    });
 
     // 坐标 / 缩放 / 比例尺 跟踪
     State.map.on('mousemove', e => {
@@ -201,6 +203,8 @@ async function ensureLayer(name) {
     if (!l || owner !== State.module) return null;
     if (l && !State.map.hasLayer(l)) l.addTo(State.map);
     State.layerVisible[name] = true;
+    State.updateAtlas?.();
+    refreshLegend();
     return l;
 }
 function hideLayer(name) {
@@ -208,6 +212,8 @@ function hideLayer(name) {
     if (l && State.map.hasLayer(l)) State.map.removeLayer(l);
     if (l && l._mkArr) l._mkArr.forEach(m => l.addLayer(m));
     State.layerVisible[name] = false;
+    State.updateAtlas?.();
+    refreshLegend();
 }
 function clearAllOverlays() {
     Object.keys(State.layers).forEach(hideLayer);
@@ -277,6 +283,12 @@ function setLegend(rows) {
     const body = $('#legendBody');
     body.innerHTML = rows.map(r => `<div class="lg-row"><span class="lg-sym">${r.sym}</span><span class="lg-label">${esc(r.label)}</span></div>`).join('');
 }
+function refreshLegend(){
+    if(State.module!=='home')return;
+    const keys=['boundary','watersheds','rivers','roads','stations','wildlife','plants','human_activities','lakes','provinces'];
+    const visible=LEGEND_HOME.filter((_,i)=>State.layerVisible[keys[i]]);
+    setLegend(visible);
+}
 const LEGEND_HOME = [
     { sym: '<svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#ef476f" stroke-width="2.5"/></svg>', label: '国家公园边界' },
     { sym: '<svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#ff5d8f" stroke-width="1.5"/></svg>', label: '流域分区' },
@@ -285,11 +297,14 @@ const LEGEND_HOME = [
     { sym: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#ef476f;border:2px solid #fff"></span>', label: '监测站点' },
     { sym: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#06d6a0;border:2px solid #fff"></span>', label: '野生动物站点' },
     { sym: '<span style="display:inline-block;width:10px;height:10px;background:#b388ff;border:2px solid #fff;transform:rotate(45deg)"></span>', label: '濒危植物' },
-    { sym: '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef476f;border:1px solid #fff"></span>', label: '人类活动点' }
+    { sym: '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef476f;border:1px solid #fff"></span>', label: '人类活动点' },
+    {sym:'▰',label:'湖泊'},
+    {sym:'┄',label:'省级行政区'},
+    {sym:'▰',label:'湖泊'}, {sym:'┄',label:'省级行政区'}
 ];
 
 /* ============================ ECharts 暗色主题工具 ============================ */
-const CHART_TXT = '#e8edf2', CHART_AXIS = '#5a6b78', CHART_SPLIT = '#2a3a4a';
+const CHART_TXT = '#254940', CHART_AXIS = '#60766e', CHART_SPLIT = '#dae6df';
 function chartBase(gridExtra) {
     return {
         backgroundColor: 'transparent',
@@ -330,6 +345,7 @@ const MODULE_TITLES = {
 };
 
 function switchModule(mod) {
+    State.closeAtlas();
     State.clearSpatial();
     State.module = mod;
     // 顶部导航
@@ -371,31 +387,10 @@ function runModule(mod) {
 async function modHome() {
     setLegend(LEGEND_HOME);
     clearAllOverlays();
-    // 默认显示边界、流域、河流、道路、省份
-    await Promise.all([
-        ensureLayer('boundary'), ensureLayer('watersheds'),
-        ensureLayer('rivers'), ensureLayer('roads'), ensureLayer('provinces'),
-        ensureLayer('lakes')
-    ]);
-    State.map.setView(MAP_CENTER, MAP_ZOOM);
-    buildHomeLayerControl();
-}
-
-function buildHomeLayerControl() {
-    const wrap = $('#homeLayerControl');
-    const order = ['boundary', 'watersheds', 'rivers', 'lakes', 'roads', 'provinces', 'stations', 'wildlife', 'plants', 'human_activities'];
-    wrap.innerHTML = order.map(name => {
-        const def = LAYER_DEFS[name];
-        const vis = !!State.layerVisible[name];
-        return `<div class="ck-row"><input type="checkbox" data-layer="${name}" ${vis ? 'checked' : ''}><span>${def.label}</span></div>`;
-    }).join('');
-    $$('#homeLayerControl input').forEach(cb => {
-        cb.addEventListener('change', async () => {
-            const name = cb.dataset.layer;
-            if (cb.checked) await ensureLayer(name);
-            else hideLayer(name);
-        });
-    });
+    await Promise.all(['boundary','rivers','lakes','wildlife'].map(ensureLayer));
+    if(State.module!=='home') return;
+    if(State.layers.boundary) State.map.fitBounds(State.layers.boundary.getBounds(),{padding:[42,42]});
+    State.updateAtlas();
 }
 
 /* =====================================================================
@@ -1254,13 +1249,7 @@ function bindEvents() {
 }
 
 /* ---- 地图工具: 图层面板 / 测量 / 全屏 ---- */
-function toggleLayerPanel() {
-    // 简易: 切换到首页的图层控制(若不在首页, 提示)
-    if (State.module !== 'home') {
-        switchModule('home');
-    }
-    $('#homeLayerControl').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
+function toggleLayerPanel() {State.openAtlas();}
 
 let measureActive = false, measureLayer = null, measurePoints = [];
 function toggleMeasure(btn) {
@@ -1344,6 +1333,7 @@ switchModule = function (mod) {
 function init() {
     initMap();
     setupTerrain(State.map);
+    setupAtlas(State,LAYER_DEFS,ensureLayer,hideLayer,finishMeasure);
     setupSpatial(State, resizeAllCharts, finishMeasure);
     bindEvents();
     ensureFloraFaunaSwitch();
